@@ -61,9 +61,9 @@ class ARIATradingEnv(gym.Env):
 
     def _calculate_pnl(self, close_price):
         if self.position == 1:
-            return (close_price - self.entry_price) * (LOT_SIZE / 0.01) * 100
+            return (close_price - self.entry_price) * LOT_SIZE * 100
         elif self.position == -1:
-            return (self.entry_price - close_price) * (LOT_SIZE / 0.01) * 100
+            return (self.entry_price - close_price) * LOT_SIZE * 100
         return 0.0
 
     def step(self, action):
@@ -105,6 +105,16 @@ class ARIATradingEnv(gym.Env):
             reward = float(sharpe)
         else:
             reward = float(step_return)
+
+        # Hold penalty - discourage passive behaviour
+        if action == 0 and self.position == 0:
+            reward -= 0.0001
+
+        # Reward for closing a profitable trade
+        if trade_pnl > 0:
+            reward += 0.01
+        elif trade_pnl < 0:
+            reward -= 0.005
 
         if self.equity < INITIAL_BALANCE * 0.85:
             reward -= 1.0

@@ -180,3 +180,52 @@ Same 2000-bar slice (Jan 1 to Jan 31, 2024), same env, same costs.
 Phase 5.5 is doing its job: showing us reality. We will not pretend
 this is anything other than what it is. Phase 5.8 must produce agents
 that beat random with statistical significance over multiple folds.
+
+
+---
+
+## Finding 7: Statistical Tests Reveal Yesterday's Numbers Were Meaningless (2026-05-12)
+
+### What we measured
+Applied bootstrap CIs, Sharpe significance tests (Lo 2002 + PSR), and
+pairwise PnL comparison tests with multiple-comparison correction to
+the same Jan 2024 baseline data we used in Step 2.
+
+### Headline numbers (random baseline)
+- Sharpe point estimate: 0.755
+- Sharpe 95% CI: [-6.113, +7.623]
+- Sharpe p-value (Lo 2002): 0.8293
+- Mean trade PnL: $0.022 with 95% CI [-$0.173, +$0.232]
+
+### What this proves
+The reported Sharpe 0.755 is statistically indistinguishable from zero
+- and from arbitrarily negative values like -6. Without the CI we would
+have been tempted to think random had a positive edge. With the CI, we
+see the truth: 1949 bars of single-month data cannot support any claim.
+
+### Confirmed by pairwise tests
+- random vs buy_and_hold:   p_boot = 1.000  -> no difference
+- random vs do_nothing:     p_boot = 1.000  -> no difference
+- random vs ma_crossover:   p_boot = 0.001  -> random is STATISTICALLY BETTER
+
+The MA crossover, a real strategy, performs measurably worse than random
+trading on Jan 2024 gold M15 - significant even after Benjamini-Hochberg
+multiple-comparison correction. This confirms the V18 lesson at a level
+no one can argue with.
+
+### Implication for Phase 5
+Per ARIA_SUCCESS_CRITERIA.md, the Phase 5 final gate requires:
+  - Sharpe 95% CI lower bound > 0
+  - Beats random with p < 0.01 after correction
+  - Stable across 5+ walk-forward folds
+
+We now have the machinery to measure all of these. Any future training
+run we evaluate must pass this gate before we touch live capital.
+
+### The hardest truth
+None of the agents we trained yesterday could pass these tests. Their
+Sharpe CIs would also cross zero on a 1-month slice. Reporting their
+returns as if they were skill, without these tests, would have been
+self-deception - exactly the failure mode V18 fell into.
+
+Phase 5.5 fixed this.

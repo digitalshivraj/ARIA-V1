@@ -1,0 +1,148 @@
+# ARIA — Failure Log
+## Every Failure Documented
+
+This document records every failed experiment. Failures are data.
+A project without a failure log is a project lying to itself.
+
+---
+
+## Failure 1: Baseline PPO (2026-05-12)
+
+### What we tried
+Train single PPO agent on all 472K bars of 2003-2022 data,
+100K timesteps, default hyperparameters.
+
+### Why we thought it would work
+Standard PPO baseline approach commonly used in RL literature.
+
+### What happened
+- Agent took only 1 trade in 47K test bars
+- -16.44% return on test data
+- Sharpe ratio: -107.5
+
+### Why it failed
+- 100K steps is far too few for financial RL (need 5M+)
+- Reward signal too sparse (only realized PnL)
+- No incentive to explore trading actions
+- Agent learned safest action = HOLD
+
+### Lesson learned
+Financial RL needs vastly more training, denser rewards, and exploration
+incentives. Standard RL benchmarks are not representative.
+
+---
+
+## Failure 2: Per-Regime Filtered Training (2026-05-12)
+
+### What we tried
+Filter training data by regime label (TREND, RANGE, VOLATILE bars only),
+train one agent per regime on its filtered data.
+
+### Why we thought it would work
+Specialized agents should excel in their specific regime.
+
+### What happened
+- TREND: -15.69%
+- RANGE: -15.08%
+- VOLATILE: -16.21%
+- All failed
+
+### Why it failed
+Filtering by regime creates discontinuous price series. A trade opened
+on filtered bar N closes on filtered bar N+1, which in reality may be
+days apart. PnL calculations are wrong. Agent learns from broken data.
+
+### Lesson learned
+Regime specialization must happen WITHIN a continuous data stream,
+not by filtering. Regime label goes into observation, but training
+data stays continuous.
+
+---
+
+## Failure 3: Continuous Training With Mode Collapse (2026-05-12)
+
+### What we tried
+Train three agents on full continuous data with different random seeds.
+
+### What happened
+First evaluation: TREND and RANGE agents only used BUY action,
+never SELL. VOLATILE used both. Result: +4.09% on test
+(luck due to gold bull market trend).
+
+### Why it failed
+- 500K steps still too few
+- High entropy didn't fix BUY/SELL imbalance
+- Agents collapsed to dominant action
+- Result was unearned (long-bias in bull market)
+
+### Lesson learned
++4.09% looked good but was not skill — it was lucky long-bias in a
+bull market regime. Always check action distribution, not just returns.
+A profitable agent that only uses one action is broken.
+
+---
+
+## Failure 4: Anti-Bias Reward Patching (2026-05-12)
+
+### What we tried
+Add small positive reward (+0.0001) per SELL action to fight long bias.
+Add holding time penalty.
+
+### What happened
+- TREND flipped to mostly SELL (7934 SELL vs 836 BUY)
+- 19,157 total trades
+- -15.01% return
+- Commission costs destroyed profitability
+
+### Why it failed
+Reactive reward patching. The +0.0001 SELL bonus has no connection to
+whether selling was correct — agents just learned to sell more to
+collect free reward points.
+
+### Lesson learned
+Reward function changes must be principled, not reactive. Patching
+specific behaviors creates new pathologies. Reward must reflect what
+we actually want (risk-adjusted returns), not engineer specific actions.
+
+---
+
+## Failure 5: Higher Entropy Coefficient (2026-05-12)
+
+### What we tried
+Increase PPO entropy coefficient from 0.01 to 0.05 to encourage
+exploration.
+
+### What happened
+- TREND collapsed to all SELL
+- RANGE collapsed to all BUY
+- VOLATILE used BUY and HOLD only
+- -8.23% return
+
+### Why it failed
+Higher entropy makes exploration more random, not more strategic.
+The agents are still trying to maximize a poorly designed reward.
+
+### Lesson learned
+Exploration parameters don't fix bad reward design. The problem isn't
+that agents won't explore — it's that there's nothing meaningful to
+explore toward.
+
+---
+
+## Meta-Lessons from Today
+
+1. **Trial-and-error on reward functions is a death spiral.**
+   Each change creates new pathologies. Stop and design properly.
+
+2. **No visibility = no progress.**
+   We spent hours iterating without ever logging what the agents
+   were actually doing trade by trade.
+
+3. **Single-seed evaluation is meaningless.**
+   Every result we have could be statistical noise.
+
+4. **"It worked" needs definition before training.**
+   We never wrote down what success looks like.
+
+5. **Time spent on diagnostics is never wasted.**
+   Time spent on more training without diagnostics always is.

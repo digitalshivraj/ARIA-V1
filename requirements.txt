@@ -2,26 +2,26 @@
 # Install with: pip install -r requirements.txt
 
 # Data processing
-pandas==2.2.2
-numpy==1.26.4
+pandas
+numpy
 
 # Machine Learning
-scikit-learn==1.4.2
-hmmlearn==0.3.2
+scikit-learn
+hmmlearn
 
 # Reinforcement Learning
-stable-baselines3==2.3.2
-gymnasium==0.29.1
+stable-baselines3
+gymnasium
 
 # Deep Learning
-torch==2.3.0
+torch
 
 # MT5 Connection
-MetaTrader5==5.0.45
+MetaTrader5
 
 # Visualization
-matplotlib==3.9.0
+matplotlib
 
 # Utilities
-python-dotenv==1.0.1
-joblib==1.4.2
+python-dotenv
+joblib

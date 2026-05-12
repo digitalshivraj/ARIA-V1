@@ -146,3 +146,37 @@ explore toward.
 
 5. **Time spent on diagnostics is never wasted.**
    Time spent on more training without diagnostics always is.
+
+
+---
+
+## Finding 6: Baseline Comparison on Jan 2024 Slice (2026-05-12)
+
+### What we measured
+First honest apples-to-apples comparison through the logger.
+Same 2000-bar slice (Jan 1 to Jan 31, 2024), same env, same costs.
+
+### Results
+| Agent | Return | Trades | WinRate |
+|---|---|---|---|
+| do_nothing | 0.00% | 0 | - |
+| random | +0.14% | 643 | 47.1% |
+| buy_and_hold | -0.21% | 1 | 0% |
+| ma_crossover | -0.98% | 44 | 18.2% |
+| ppo_trend (yesterday) | +0.21% | 1* | 100% |
+
+*Single forced-close at end of run, not skill.
+
+### Lessons
+1. Jan 2024 was a chop month for gold; B&H lost, MA cross got
+   whipsawed at 18.2% win rate (V18 territory).
+2. Our trained PPO 'trend' agent's +0.21% is a single-trade fluke,
+   not edge - without the logger we would have called it a win.
+3. No agent we have today beats the random baseline on this slice.
+4. One slice = one data point. We need many slices, bootstrap CIs,
+   and multi-month evaluation before any agent claim is valid.
+
+### Implication
+Phase 5.5 is doing its job: showing us reality. We will not pretend
+this is anything other than what it is. Phase 5.8 must produce agents
+that beat random with statistical significance over multiple folds.

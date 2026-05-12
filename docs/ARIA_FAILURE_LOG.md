@@ -229,3 +229,47 @@ returns as if they were skill, without these tests, would have been
 self-deception - exactly the failure mode V18 fell into.
 
 Phase 5.5 fixed this.
+
+
+---
+
+## Milestone: Phase 5.6.1 Framework Complete (2026-05-12)
+
+### What was built
+- 7 pluggable reward functions: raw_return, differential_sharpe,
+  sortino_rolling, risk_adjusted, asymmetric_loss, holding_time_penalty,
+  regime_adapted (aria/agents/rewards.py).
+- Refactored ARIATradingEnv to accept any RewardFunction; legacy
+  shaping preserved only when default RawReturnReward is used.
+- Expanding-window walk-forward splitter with 5 folds 2018..2022,
+  2024+ held out (aria/diagnostics/walk_forward.py).
+- Experiment runner with (reward x seed x fold) cell registry and
+  cross-cell statistical aggregation (aria/experiments/runner.py).
+- Dry-run mode that substitutes RandomAgent for training to verify
+  harness mechanics without burning compute.
+
+### Verification
+Six-cell dry run (3 rewards x 1 seed x 2 folds) completed in 70 seconds.
+All cells status=ok. 141,423 actions and 46,779 trades logged. Aggregate
+summary table produced. Cross-reward results identical (as expected
+without training), confirming the harness does not leak reward signal
+into evaluation.
+
+### Why this matters
+Yesterday we 'compared' reward functions by changing them and retraining
+once. That gave us noise indistinguishable from results. The new harness
+lets us run any (reward, seed, fold) combination through identical
+infrastructure with full audit trail, then compare with the Phase 5.5
+statistical machinery.
+
+### What we have NOT yet done
+- No PPO training has been wired into runner.train_fn yet.
+- No reward function has been compared with real training.
+- The 'winner' is still undetermined.
+
+### Phase 5.6.2 plan
+1. Implement train_fn that runs PPO for N timesteps with given reward.
+2. Decide on (timesteps, n_seeds, n_folds) - cost vs statistical power.
+3. Execute experiment (likely overnight given expected wallclock).
+4. Apply Phase 5.5 statistics module to declare a winner, or admit
+   none of the candidates beat random with statistical significance.

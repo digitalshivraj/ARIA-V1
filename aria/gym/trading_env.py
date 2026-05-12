@@ -116,6 +116,8 @@ class ARIATradingEnv(gym.Env):
         elif trade_pnl < 0:
             reward -= 0.005
 
+
+
         if self.equity < INITIAL_BALANCE * 0.85:
             reward -= 1.0
             done = True

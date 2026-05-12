@@ -45,7 +45,7 @@ def train_on_full_data(name, features, labels, timesteps=500000):
         batch_size=128,
         n_epochs=10,
         gamma=0.99,
-        ent_coef=0.01,
+        ent_coef=0.05,
         verbose=0
     )
 
@@ -86,7 +86,7 @@ if __name__ == "__main__":
             batch_size=128,
             n_epochs=10,
             gamma=0.99,
-            ent_coef=0.01,
+            ent_coef=0.05,
             seed=seed,
             verbose=0
         )

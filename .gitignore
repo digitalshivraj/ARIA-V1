@@ -46,3 +46,11 @@ Thumbs.db
 *.db-wal
 *.keras
 *.pkl
+
+# Model files - regenerable, keep out of Git
+*.zip
+# Temporary code-writing scripts
+write_*.py
+
+# ARIA virtual environment
+aria_env/

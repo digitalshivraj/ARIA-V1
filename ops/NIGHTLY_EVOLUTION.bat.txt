@@ -1,0 +1,8 @@
+@echo off
+title ANE NIGHTLY CORTEX EVOLUTION
+color 0D
+cd C:\Users\admin\OneDrive\Desktop\Aurum_Neural_Edge
+
+echo [SYSTEM] RUNNING NIGHTLY TRANSFER LEARNING PROTOCOL...
+python ane_daily_evolution.py
+exit

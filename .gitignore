@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+ane_env/
+venv/
+env/
+
+# Secrets — NEVER commit MT5 credentials
+.env
+*.env.local
+
+# Logs
+*.log
+Weekly_Evolution_Log.txt
+
+# Live runtime database (changes constantly)
+Loss_Ledger.db
+Loss_Ledger.db-shm
+Loss_Ledger.db-wal
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Backups (we keep these outside git)
+*_BACKUP_*/
+
+# Excel temp files
+~$*.xlsx
+
+
+# Large data files - store locally only
+*.csv
+*.npy
+*.db
+*.db-shm
+*.db-wal
+*.keras
+*.pkl

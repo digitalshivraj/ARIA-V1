@@ -1,0 +1,1 @@
+# ml/\n\nMachine learning pipeline scripts.\n\n- ane_data_forge.py — CSV to feature matrix\n- train_ane_offline.py — autoencoder trainer\n- ane_meta_labeler.py — risk shield trainer\n- ane_memory_sync.py — weekly data refresh

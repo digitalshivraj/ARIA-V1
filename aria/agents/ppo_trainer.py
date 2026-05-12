@@ -64,15 +64,11 @@ def train_ppo_on_fold(
     _seed_everything(seed)
 
     def make_env():
-        # Fresh reward instance so its internal state is per-env
-        # We rebuild reward_fn by class to avoid leaking state across cells
-        rf = reward_fn.__class__(**{
-            k: v for k, v in vars(reward_fn).items()
-            if not k.startswith("_")
-        })
-        rf.reset()
+        # The runner already passed us a freshly-built reward instance.
+        # Just reset its internal state so this env starts clean.
+        reward_fn.reset()
         env = ARIATradingEnv(train_features, train_labels,
-                             logger=None, reward_fn=rf)
+                             logger=None, reward_fn=reward_fn)
         return env
 
     # DummyVecEnv with a single env keeps the API clean and lets us

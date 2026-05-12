@@ -273,3 +273,65 @@ statistical machinery.
 3. Execute experiment (likely overnight given expected wallclock).
 4. Apply Phase 5.5 statistics module to declare a winner, or admit
    none of the candidates beat random with statistical significance.
+
+
+---
+
+## Finding 8: Phase 5.6.2 Main Run Had a Bug in PPO Trainer (2026-05-12)
+
+### What happened
+Phase 5.6.2 launched as a 63-cell overnight experiment. It completed all
+63 cells in 5.43 hours, but 18 of them errored:
+  - differential_sharpe : 9/9 cells errored
+  - holding_time_penalty: 9/9 cells errored
+The other 5 rewards (45 cells) completed successfully.
+
+### Root cause
+In aria/agents/ppo_trainer.py, make_env() tried to reconstruct a fresh
+reward instance by passing vars(reward_fn) as kwargs to the class:
+
+    rf = reward_fn.__class__(**{
+        k: v for k, v in vars(reward_fn).items() if not k.startswith("_")
+    })
+
+This only works if every public attribute name equals a constructor
+kwarg name. Two rewards broke this assumption:
+  - DifferentialSharpeReward.__init__(eta=...) but it stores
+    self.A, self.B, self.initialised  -> A, B, initialised are not valid kwargs.
+  - HoldingTimePenaltyReward.__init__(target_bars, penalty_per_extra_bar)
+    but it stores self.penalty -> 'penalty' is not a valid kwarg.
+
+Both crashed with TypeError on the very first cell, but the runner
+caught the exception per-cell, marked them error, and continued. This
+is exactly the behaviour we wanted - the bug did not corrupt the rest
+of the experiment.
+
+### Why the smoke test didn't catch this
+Phase 5.6.1d tested reward functions in isolation and Phase 5.6.1
+tested the runner in dry-run mode (RandomAgent, no real training).
+Neither test path exercised make_env() inside train_ppo_on_fold().
+The single-cell 50K-step training smoke test used raw_return only,
+which happens to have no state to misrepresent.
+
+### Fix
+Removed the broken reconstruction. The runner already passes a freshly
+built reward instance per cell, so calling reward_fn.reset() is both
+necessary and sufficient. New make_env():
+
+    def make_env():
+        reward_fn.reset()
+        env = ARIATradingEnv(train_features, train_labels,
+                             logger=None, reward_fn=reward_fn)
+        return env
+
+Verified by a fresh 50K-step run of both previously-failing rewards.
+
+### Lesson
+Test the full path, not just the components. Future smoke tests must
+cover every reward function (or every variant of a key component) so
+this class of bug is caught before it costs hours of compute.
+
+### Recovery
+Per ARIA_PHASE5_DESIGN.md the experiment is resumable. The 45 OK cells
+remain in the DB. Re-running scripts/run_phase562.py will skip the OKs
+and re-attempt only the 18 errored cells (estimated ~2 hours).

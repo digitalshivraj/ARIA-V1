@@ -91,6 +91,7 @@ class ExperimentConfig:
     train_timesteps: int = 0       # 0 means no training (dry run)
     dry_run: bool = True
     notes: str = ""
+    experiment_id: Optional[str] = None  # set to resume a specific run
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -132,8 +133,15 @@ class ExperimentRunner:
         self.features = features
         self.regime_labels = regime_labels
         self.train_fn = train_fn
-        self.experiment_id = datetime.now().strftime("exp_%Y%m%d_%H%M%S")
+        self.experiment_id = (
+            config.experiment_id
+            or datetime.now().strftime("exp_%Y%m%d_%H%M%S")
+        )
         self._init_schema()
+        # WAL mode = safe concurrent writes + crash-resilient journal
+        with sqlite3.connect(str(self.db_path)) as _c:
+            _c.execute("PRAGMA journal_mode=WAL;")
+            _c.execute("PRAGMA synchronous=NORMAL;")
 
     # ------------------------------------------------------------------
     def _init_schema(self):
@@ -143,7 +151,7 @@ class ExperimentRunner:
     def _register_experiment(self, n_cells_total: int):
         with sqlite3.connect(str(self.db_path)) as conn:
             conn.execute(
-                "INSERT INTO experiments "
+                "INSERT OR IGNORE INTO experiments "
                 "(experiment_id, created_at, config_json, n_cells_total, "
                 "n_cells_done, notes) VALUES (?,?,?,?,?,?)",
                 (self.experiment_id, datetime.now().isoformat(),
@@ -153,7 +161,7 @@ class ExperimentRunner:
     def _save_cell(self, cell: CellResult, fold: Fold):
         with sqlite3.connect(str(self.db_path)) as conn:
             conn.execute(
-                "INSERT INTO cells "
+                "INSERT OR REPLACE INTO cells "
                 "(experiment_id, cell_id, reward_fn, seed, fold_id, "
                 "train_end, test_start, test_end, n_train_bars, n_test_bars, "
                 "run_id, status, error, wallclock_s) "
@@ -168,6 +176,17 @@ class ExperimentRunner:
                 "UPDATE experiments SET n_cells_done = n_cells_done + 1 "
                 "WHERE experiment_id = ?", (self.experiment_id,)
             )
+
+    # ------------------------------------------------------------------
+    def _completed_cell_ids(self) -> set:
+        """Return cell_ids already finished OK for this experiment."""
+        with sqlite3.connect(str(self.db_path)) as conn:
+            rows = conn.execute(
+                "SELECT cell_id FROM cells "
+                "WHERE experiment_id = ? AND status = 'ok'",
+                (self.experiment_id,)
+            ).fetchall()
+        return {r[0] for r in rows}
 
     # ------------------------------------------------------------------
     def _make_agent(self, train_features, train_labels, reward_name, seed):
@@ -194,12 +213,23 @@ class ExperimentRunner:
         n_total = len(cells)
         self._register_experiment(n_cells_total=n_total)
 
+        # Resume support: skip cells already complete
+        completed = self._completed_cell_ids()
+
         print(f"\nExperiment: {self.experiment_id}")
         print(f"Dry run:    {self.config.dry_run}")
         print(f"Cells:      {len(self.config.reward_fns)} rewards x "
-              f"{self.config.n_seeds} seeds x {len(folds)} folds = {n_total} total\n")
+              f"{self.config.n_seeds} seeds x {len(folds)} folds = {n_total} total")
+        if completed:
+            print(f"Resuming:   {len(completed)} cells already complete - skipping\n")
+        else:
+            print()
 
         for idx, (reward_name, seed, fold) in enumerate(cells, start=1):
+            cell_id_probe = f"{reward_name}__s{seed}__f{fold.fold_id}"
+            if cell_id_probe in completed:
+                print(f"[{idx:>3}/{n_total}] cell={cell_id_probe}  (already done, skip)")
+                continue
             cell_id = f"{reward_name}__s{seed}__f{fold.fold_id}"
             run_id = f"{self.experiment_id}__{cell_id}"
             start = time.time()

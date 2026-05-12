@@ -1,0 +1,90 @@
+"""
+ARIA V1 - Per-cell PPO trainer
+
+Per ARIA_PHASE5_DESIGN.md Phase 5.6.2: train one PPO agent per cell
+(reward x seed x fold) using identical hyperparameters across cells.
+The only difference between cells is the reward function, the seed,
+and the training data slice.
+
+Per ARIA_PHILOSOPHY.md Principle 2 (Reproducibility): same inputs,
+same seed -> same trained policy. PPO + numpy + torch seeds all set.
+
+Per Principle 5 (Realistic Simulation): we train on the same env the
+agent will later be evaluated on - same spread, slippage, commission.
+"""
+import random
+
+import numpy as np
+import torch
+
+from stable_baselines3 import PPO
+from stable_baselines3.common.vec_env import DummyVecEnv
+
+from aria.gym.trading_env import ARIATradingEnv
+from aria.agents.rewards import RewardFunction
+
+
+# Hyperparameters held constant across the whole Phase 5.6.2 experiment
+# so that reward functions are the only variable. Tuned later in Phase 5.8.
+HYPERPARAMS = dict(
+    learning_rate=3e-4,
+    n_steps=2048,
+    batch_size=64,
+    n_epochs=10,
+    gamma=0.99,
+    gae_lambda=0.95,
+    clip_range=0.2,
+    ent_coef=0.01,
+    vf_coef=0.5,
+    max_grad_norm=0.5,
+)
+
+
+def _seed_everything(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def train_ppo_on_fold(
+    train_features,
+    train_labels,
+    reward_fn: RewardFunction,
+    seed: int,
+    timesteps: int,
+    verbose: int = 0,
+):
+    """
+    Train one PPO agent for `timesteps` steps on the given fold data
+    using the supplied reward function. Returns the trained model so the
+    runner can call model.predict() on the test fold.
+    """
+    _seed_everything(seed)
+
+    def make_env():
+        # Fresh reward instance so its internal state is per-env
+        # We rebuild reward_fn by class to avoid leaking state across cells
+        rf = reward_fn.__class__(**{
+            k: v for k, v in vars(reward_fn).items()
+            if not k.startswith("_")
+        })
+        rf.reset()
+        env = ARIATradingEnv(train_features, train_labels,
+                             logger=None, reward_fn=rf)
+        return env
+
+    # DummyVecEnv with a single env keeps the API clean and lets us
+    # upgrade to SubprocVecEnv later (Phase 5.8) without changing callers.
+    vec_env = DummyVecEnv([make_env])
+
+    model = PPO(
+        "MlpPolicy",
+        vec_env,
+        seed=seed,
+        verbose=verbose,
+        **HYPERPARAMS,
+    )
+    model.learn(total_timesteps=int(timesteps), progress_bar=False)
+    return model

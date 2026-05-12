@@ -54,3 +54,6 @@ write_*.py
 
 # ARIA virtual environment
 aria_env/
+
+# Phase 5.6.2 results - large runtime artifacts
+results/

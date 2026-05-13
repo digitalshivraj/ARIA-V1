@@ -53,7 +53,8 @@ class ARIATradingEnv(gym.Env):
     metadata = {"render_modes": ["human"]}
 
     def __init__(self, features, regime_labels, logger=None,
-                 reward_fn: RewardFunction = None):
+                 reward_fn: RewardFunction = None,
+                 price_col: str = None):
         super().__init__()
 
         # Pluggable reward (default = raw return + legacy shaping)
@@ -61,6 +62,18 @@ class ARIATradingEnv(gym.Env):
         self._use_legacy_shaping = isinstance(self.reward_fn, RawReturnReward)
 
         self.features = features.reset_index(drop=False)
+        # Auto-detect price column if not provided
+        if price_col is None:
+            for cand in ('m15_close', 'h1_close', 'close', 'Close'):
+                if cand in features.columns:
+                    price_col = cand
+                    break
+            if price_col is None:
+                raise ValueError(
+                    f'No price column found. Tried: m15_close, h1_close, close. '
+                    f'Available: {list(features.columns)[:10]}...'
+                )
+        self.price_col = price_col
         if "Datetime" in self.features.columns:
             self._times = self.features["Datetime"]
             self.features = self.features.drop(columns=["Datetime"])
@@ -108,7 +121,7 @@ class ARIATradingEnv(gym.Env):
         return np.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
 
     def _get_price(self):
-        return float(self.features.iloc[self.current_step]["m15_close"])
+        return float(self.features.iloc[self.current_step][self.price_col])
 
     def _get_time(self):
         try:

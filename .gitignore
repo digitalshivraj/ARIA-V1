@@ -57,3 +57,9 @@ aria_env/
 
 # Phase 5.6.2 results - large runtime artifacts
 results/
+
+# Generated HTML reports - regenerable from DB
+tests/reports/
+
+# Generated HTML reports - regenerable from DB
+tests/reports/

@@ -238,6 +238,73 @@ class RegimeAdaptedReward(RewardFunction):
 # ----------------------------------------------------------------------
 # Registry - lets the experiment runner instantiate by name
 # ----------------------------------------------------------------------
+
+# ----------------------------------------------------------------------
+# Trade-pressure reward wrappers (Phase 5.7.5)
+# ----------------------------------------------------------------------
+# Diagnosis (Phase 5.7.4 verdict): PPO + differential_sharpe + low-cost
+# env produces policy collapse to inaction. Every trade is a certain
+# small loss; holding flat is zero variance. The agent learns "do nothing"
+# as the safest local optimum.
+#
+# Fix: add a small positive bonus per non-HOLD action. Calibrated so that:
+#   - A randomly-losing trade is still net-negative (no encouragement of noise)
+#   - A trade with even tiny alpha is net-positive (encouragement of edge)
+#
+# Default coefficient 0.002 ~= 30% of typical per-step diff-sharpe magnitude.
+
+
+class DifferentialSharpeWithPressure(RewardFunction):
+    """Differential Sharpe + per-action trade-pressure bonus."""
+    name = "differential_sharpe_with_pressure"
+
+    def __init__(self, eta: float = 0.01, pressure: float = 0.002):
+        self.eta = eta
+        self.pressure = pressure
+        self.A = 0.0
+        self.B = 0.0
+        self.initialised = False
+
+    def reset(self):
+        self.A = 0.0
+        self.B = 0.0
+        self.initialised = False
+
+    def compute(self, ctx: "RewardContext") -> float:
+        # Same differential Sharpe core as DifferentialSharpeReward
+        r = ctx.step_return
+        if not self.initialised:
+            self.A = r
+            self.B = r * r
+            self.initialised = True
+            base = 0.0
+        else:
+            dA = r - self.A
+            dB = r * r - self.B
+            denom = (self.B - self.A * self.A) ** 1.5
+            if denom < 1e-9:
+                base = 0.0
+            else:
+                base = (self.B * dA - 0.5 * self.A * dB) / denom
+            self.A += self.eta * dA
+            self.B += self.eta * dB
+
+        bonus = self.pressure if ctx.action != 0 else 0.0
+        return base + bonus
+
+
+class RawReturnWithPressure(RewardFunction):
+    """Raw step return + per-action trade-pressure bonus."""
+    name = "raw_return_with_pressure"
+
+    def __init__(self, pressure: float = 0.002):
+        self.pressure = pressure
+
+    def compute(self, ctx: "RewardContext") -> float:
+        bonus = self.pressure if ctx.action != 0 else 0.0
+        return ctx.step_return + bonus
+
+
 REWARD_REGISTRY = {
     "raw_return":            RawReturnReward,
     "differential_sharpe":   DifferentialSharpeReward,
@@ -246,6 +313,8 @@ REWARD_REGISTRY = {
     "asymmetric_loss":       AsymmetricLossReward,
     "holding_time_penalty":  HoldingTimePenaltyReward,
     "regime_adapted":        RegimeAdaptedReward,
+    "differential_sharpe_with_pressure": DifferentialSharpeWithPressure,
+    "raw_return_with_pressure":          RawReturnWithPressure,
 }
 
 

@@ -63,3 +63,6 @@ tests/reports/
 
 # Generated HTML reports - regenerable from DB
 tests/reports/
+
+# Cross-asset cache - regenerable from yfinance
+data/cross_asset_cache/

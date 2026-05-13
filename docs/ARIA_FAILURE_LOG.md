@@ -335,3 +335,73 @@ this class of bug is caught before it costs hours of compute.
 Per ARIA_PHASE5_DESIGN.md the experiment is resumable. The 45 OK cells
 remain in the DB. Re-running scripts/run_phase562.py will skip the OKs
 and re-attempt only the 18 errored cells (estimated ~2 hours).
+
+
+---
+
+## Finding 9: Phase 5.6.2 Did Not Identify A Skill-Producing Reward (2026-05-13)
+
+### What we measured
+After Phase 5.6.2 completed (63 cells, 7 rewards x 3 seeds x 3 folds at
+500K timesteps), we applied two layers of analysis:
+
+  1. Unfiltered Phase 5.5 statistical battery
+     -> asymmetric_loss came out top with mean Sharpe +0.47 [+0.00, +0.95]
+
+  2. Filtered analysis requiring >= 200 trades per cell (Phase 5 final
+     gate behavioural floor)
+     -> No reward function produced a single cell with Sharpe CI
+        excluding zero AND >= 200 trades AND >= 2 surviving cells
+
+### Why the unfiltered "winner" was a phantom
+asymmetric_loss "won" only because 6 of its 9 cells had the agent
+making 1 trade or fewer for the entire 23,000-bar test fold. The agent
+opened one position at the start of the fold and held to the end. Sharpe
+was driven by the directional drift of gold in that year, not by any
+trading skill. With the >=200 trade filter applied, only 1 of its 9 cells
+survives - not enough to compute a CI.
+
+### Trade-count distribution after Phase 5.6.2 training
+  reward                  cells_with_>=200_trades / 9
+  asymmetric_loss                      1
+  regime_adapted                       0
+  risk_adjusted                        3
+  differential_sharpe                  4
+  holding_time_penalty                 5
+  sortino_rolling                      6
+  raw_return                           9
+
+The two extremes both fail:
+  - asymmetric_loss / regime_adapted / risk_adjusted: teach the agent
+    to do nothing (selection bias produces fake positive Sharpes)
+  - raw_return / sortino_rolling: teach the agent to overtrade
+    (commission costs eat the strategy: filtered Sharpe -2.28 / -2.19)
+
+### Filtered Sharpe (cells with >= 200 trades only)
+  reward                  n_cells  mean_sharpe  CI
+  differential_sharpe          4   +0.002      [-0.718, +0.721]   <-- best
+  holding_time_penalty         5   -0.061      [-1.506, +1.047]
+  risk_adjusted                3   -0.184      [-1.275, +0.833]
+  sortino_rolling              6   -2.192      [-3.317, -1.318]
+  raw_return                   9   -2.284      [-2.835, -1.661]
+
+The only two rewards that produced enough trading activity AND
+non-significantly-negative Sharpes are differential_sharpe and
+holding_time_penalty. Both are statistically indistinguishable from
+zero, but they are the only viable candidates for further investment.
+
+### Implications
+1. 500K timesteps is empirically insufficient for any reward in this env.
+2. The Phase 5 success gate must include a min-trades floor; "Sharpe CI > 0"
+   alone is gameable by trade-suppression.
+3. Five of seven reward functions are eliminated from further consideration:
+   asymmetric_loss, regime_adapted, risk_adjusted, raw_return, sortino_rolling.
+4. Phase 5.6.4 will revalidate differential_sharpe and holding_time_penalty
+   at 2M timesteps before any move to Phase 5.7.
+
+### Honest framing
+Phase 5.6.2 is not a failure - it is a correctly executed screening
+experiment that returned a negative result. The negative result is
+itself the most valuable output: we now know what does not work and
+why. Per Principle 3 (Failure is Data), this finding is treated as a
+project asset.

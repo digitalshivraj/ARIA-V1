@@ -55,6 +55,8 @@ def train_ppo_on_fold(
     seed: int,
     timesteps: int,
     verbose: int = 0,
+    n_stack: int = 1,
+    net_arch=None,
 ):
     """
     Train one PPO agent for `timesteps` steps on the given fold data
@@ -68,18 +70,24 @@ def train_ppo_on_fold(
         # Just reset its internal state so this env starts clean.
         reward_fn.reset()
         env = ARIATradingEnv(train_features, train_labels,
-                             logger=None, reward_fn=reward_fn)
+                             logger=None, reward_fn=reward_fn,
+                             n_stack=n_stack)
         return env
 
     # DummyVecEnv with a single env keeps the API clean and lets us
     # upgrade to SubprocVecEnv later (Phase 5.8) without changing callers.
     vec_env = DummyVecEnv([make_env])
 
+    policy_kwargs = {}
+    if net_arch is not None:
+        policy_kwargs["net_arch"] = list(net_arch)
+
     model = PPO(
         "MlpPolicy",
         vec_env,
         seed=seed,
         verbose=verbose,
+        policy_kwargs=policy_kwargs if policy_kwargs else None,
         **HYPERPARAMS,
     )
     model.learn(total_timesteps=int(timesteps), progress_bar=False)

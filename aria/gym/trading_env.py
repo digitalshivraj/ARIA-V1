@@ -54,7 +54,8 @@ class ARIATradingEnv(gym.Env):
 
     def __init__(self, features, regime_labels, logger=None,
                  reward_fn: RewardFunction = None,
-                 price_col: str = None):
+                 price_col: str = None,
+                 n_stack: int = 1):
         super().__init__()
 
         # Pluggable reward (default = raw return + legacy shaping)
@@ -87,16 +88,26 @@ class ARIATradingEnv(gym.Env):
         self.n_steps = len(self.features)
         self.logger = logger
 
-        n_obs = len(self.features.columns) + 3
+        self._single_obs_dim = len(self.features.columns) + 3
+        self.n_stack = int(n_stack)
+        if self.n_stack < 1:
+            raise ValueError(f"n_stack must be >= 1, got {n_stack}")
+        n_obs = self._single_obs_dim * self.n_stack
         self.observation_space = spaces.Box(
             low=-np.inf, high=np.inf, shape=(n_obs,), dtype=np.float32
         )
         self.action_space = spaces.Discrete(3)
+        # Frame buffer (initialized in reset)
+        from collections import deque
+        self._frame_buffer = deque(maxlen=self.n_stack)
         self.reset()
 
     # ------------------------------------------------------------------
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
+        # Clear frame stack buffer on every reset
+        if hasattr(self, "_frame_buffer"):
+            self._frame_buffer.clear()
         self.current_step = 50
         self.balance = INITIAL_BALANCE
         self.equity = INITIAL_BALANCE
@@ -109,7 +120,8 @@ class ARIATradingEnv(gym.Env):
         self.reward_fn.reset()
         return self._get_obs(), {}
 
-    def _get_obs(self):
+    def _get_single_obs(self):
+        """Return a single observation frame (without stacking)."""
         row = self.features.iloc[self.current_step].values.astype(np.float32)
         regime = self.regime_labels.iloc[self.current_step]
         regime_onehot = np.array([
@@ -119,6 +131,15 @@ class ARIATradingEnv(gym.Env):
         ], dtype=np.float32)
         obs = np.concatenate([row, regime_onehot])
         return np.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
+
+    def _get_obs(self):
+        """Return the stacked observation (last n_stack single frames)."""
+        single = self._get_single_obs()
+        self._frame_buffer.append(single)
+        # If buffer not yet full (cold start), pad by repeating the latest frame
+        while len(self._frame_buffer) < self.n_stack:
+            self._frame_buffer.append(single)
+        return np.concatenate(list(self._frame_buffer)).astype(np.float32)
 
     def _get_price(self):
         return float(self.features.iloc[self.current_step][self.price_col])

@@ -92,6 +92,8 @@ class ExperimentConfig:
     dry_run: bool = True
     notes: str = ""
     experiment_id: Optional[str] = None  # set to resume a specific run
+    n_stack: int = 1                     # frame stacking (1 = no stacking)
+    net_arch: Optional[list] = None      # PPO MLP hidden layer sizes (None = SB3 default)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -195,7 +197,9 @@ class ExperimentRunner:
             return RandomAgent(seed=seed)
         reward_fn = build_reward(reward_name)
         return self.train_fn(train_features, train_labels, reward_fn,
-                             seed, self.config.train_timesteps)
+                             seed, self.config.train_timesteps,
+                             n_stack=self.config.n_stack,
+                             net_arch=self.config.net_arch)
 
     # ------------------------------------------------------------------
     def run(self) -> str:
@@ -260,7 +264,8 @@ class ExperimentRunner:
                 if hasattr(agent, "reset"):
                     agent.reset()
                 env = ARIATradingEnv(test_features, test_labels,
-                                     logger=logger, reward_fn=reward_fn)
+                                     logger=logger, reward_fn=reward_fn,
+                                     n_stack=self.config.n_stack)
                 obs, _ = env.reset()
                 done = False
                 info = None

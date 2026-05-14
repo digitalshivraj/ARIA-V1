@@ -305,6 +305,79 @@ class RawReturnWithPressure(RewardFunction):
         return ctx.step_return + bonus
 
 
+
+# ----------------------------------------------------------------------
+# Asymmetric MAE Penalty (Phase 5.8.2.5)
+# ----------------------------------------------------------------------
+# Diagnosis (Phase 5.8.2 verdict): bigger MLP + frame stacking produces
+# signal (54.6% win rate, highest yet) but suffers catastrophic seed
+# blowups (one cell hit -6.25 Sharpe by doubling down on losers).
+#
+# Fix: add an EXPONENTIAL penalty proportional to unrealized loss.
+# The penalty teaches the agent to fear deep drawdowns more than it
+# values comparable profits - exactly the asymmetric risk preference
+# real traders develop.
+
+
+class DifferentialSharpeWithPressureAndMAE(RewardFunction):
+    """
+    Differential Sharpe + per-action trade-pressure bonus + asymmetric
+    MAE (Maximum Adverse Excursion) penalty.
+
+    Per-step reward = base_sharpe + pressure_bonus - mae_penalty
+        base_sharpe:    standard differential Sharpe (Moody & Saffell 1999)
+        pressure_bonus: 0.002 per non-HOLD action (anti-collapse)
+        mae_penalty:    mae_coef * (exp(loss_pct * mae_curvature) - 1)
+                        where loss_pct = max(0, (balance - equity) / balance)
+    """
+    name = "differential_sharpe_pressure_mae"
+
+    def __init__(self, eta: float = 0.01, pressure: float = 0.002,
+                 mae_coef: float = 0.05, mae_curvature: float = 20.0):
+        self.eta = eta
+        self.pressure = pressure
+        self.mae_coef = mae_coef
+        self.mae_curvature = mae_curvature
+        self.A = 0.0
+        self.B = 0.0
+        self.initialised = False
+
+    def reset(self):
+        self.A = 0.0
+        self.B = 0.0
+        self.initialised = False
+
+    def compute(self, ctx: "RewardContext") -> float:
+        # Differential Sharpe core
+        r = ctx.step_return
+        if not self.initialised:
+            self.A = r
+            self.B = r * r
+            self.initialised = True
+            base = 0.0
+        else:
+            dA = r - self.A
+            dB = r * r - self.B
+            denom = (self.B - self.A * self.A) ** 1.5
+            if denom < 1e-9:
+                base = 0.0
+            else:
+                base = (self.B * dA - 0.5 * self.A * dB) / denom
+            self.A += self.eta * dA
+            self.B += self.eta * dB
+
+        # Trade-pressure bonus (anti-collapse)
+        bonus = self.pressure if ctx.action != 0 else 0.0
+
+        # Asymmetric MAE penalty
+        loss_pct = max(0.0, (ctx.balance - ctx.equity) / ctx.balance) \
+                   if ctx.balance > 0 else 0.0
+        import math
+        penalty = self.mae_coef * (math.exp(loss_pct * self.mae_curvature) - 1.0)
+
+        return base + bonus - penalty
+
+
 REWARD_REGISTRY = {
     "raw_return":            RawReturnReward,
     "differential_sharpe":   DifferentialSharpeReward,
@@ -315,6 +388,7 @@ REWARD_REGISTRY = {
     "regime_adapted":        RegimeAdaptedReward,
     "differential_sharpe_with_pressure": DifferentialSharpeWithPressure,
     "raw_return_with_pressure":          RawReturnWithPressure,
+    "differential_sharpe_pressure_mae":  DifferentialSharpeWithPressureAndMAE,
 }
 
 

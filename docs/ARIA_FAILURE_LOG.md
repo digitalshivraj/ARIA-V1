@@ -551,3 +551,69 @@ Decision gate on Phase 5.8:
   - FAIL: ARIA on M15 OHLCV is empirically infeasible
     -> hard stop, redesign requires alternative data or alternative
        timeframe; order flow becomes ARIA V2 scope.
+
+
+## Finding 11: Phase 5.8.3 5-Seed Gate Check - Partial Signal Buried Under Catastrophic Seeds
+
+**Date:** 2026-05-15
+**Phase:** 5.8.3
+**Status:** Open - addressed by Phase 5.8.5 hypothesis test
+
+### Context
+
+Phase 5.8.2.5 (3 seeds x 3 folds, MAE penalty + MLP[256,256,256] + stack=8) showed promising signal: median filtered Sharpe +0.94, 5/6 filtered cells positive, std Sharpe 1.56. Scaled to 5 seeds x 5 folds (25 cells) as the Phase 5 gate check.
+
+### Result
+
+At N=25, the signal weakened: 16/25 cells trading meaningfully, 10/16 filtered cells positive (62%), median filtered Sharpe +0.29 (was +0.94 at N=9), mean filtered -0.27, std 1.98, CI [-1.24, +0.64] straddles zero, worst cell -4.39, 4 catastrophic cells (< -2.5) dragged the mean, 0/5 folds positive on average.
+
+### Pattern Recognition
+
+Seed variance dominates (seed 1 mean +0.32 vs seed 3 mean -1.43). Fold 3 (2021 COVID year) hardest: 2/5 seeds positive. Bad cells were NOT undertrading - they traded and lost (wrong direction).
+
+### Hypothesis
+
+Either (a) architecture cannot find consistent edge in this feature space, OR (b) 500K timesteps is undertraining for 250K-param network.
+
+### Action
+
+Phase 5.8.5: budget ablation at 2.5M timesteps to test hypothesis (b).
+
+
+## Finding 12: Phase 5.8.4 LSTM Rejected
+
+**Date:** 2026-05-15
+**Phase:** 5.8.4
+**Status:** Closed - LSTM removed from roadmap
+
+### Context
+
+After 5.8.3 partial-signal result, architect proposed LSTM (RecurrentPPO) as next architecture. Hypothesis: recurrent network reduces seed variance.
+
+### Result
+
+Smoke gate at 2 seeds x 3 folds = 6 cells. 6.08 hours wallclock. Head-to-head with same MLP subset:
+
+- Mean Sharpe: LSTM -0.46 vs MLP +0.82
+- Std Sharpe: LSTM 3.05 vs MLP 1.65 (variance INCREASED 85%)
+- Win rate: LSTM 33.2% vs MLP 46.3%
+- Worst cell: LSTM -4.54 vs MLP -2.07
+
+LSTM worse on every dimension.
+
+### Why LSTM Failed
+
+1. More parameters with same training budget = more underfit per parameter
+2. LSTM seed init affects recurrent state in addition to weights - larger variance space
+3. 500K steps is more severe undertraining for LSTM than MLP
+4. MAE penalty alignment with causal action is poorer through hidden state
+
+Seed 1 cells split between freeze (1 trade) and overtrade (1244+). Classic on-policy brittleness signature.
+
+### Lesson
+
+More parameters and sophisticated architecture are not free. Without proportional training budget, they amplify seed variance instead of reducing it.
+
+### Action
+
+LSTM removed from roadmap. MLP[256,256,256]+stack=8+MAE penalty remains best architecture.

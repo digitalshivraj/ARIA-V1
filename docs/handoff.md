@@ -4,21 +4,29 @@ Paste this into the next working session as your first message.
 
 ---
 
-Continuing ARIA V1. Phase 5.8.5 running (training budget ablation at 2.5M timesteps, MLP[256,256,256]+stack=8+MAE penalty, 1 seed x 3 folds, ~3.5h compute). Launched 2026-05-15 15:47.
+ARIA V1 IS CLOSED (DR007). Directional research track terminated on a
+forensically-audited negative result.
 
-State after Phase 5.8.4:
-- Phase 5.8.3 (5x5 at 500K): partial signal, 62% positive, median +0.29, CI [-1.24, +0.64]
-- Phase 5.8.4 LSTM REJECTED: worse on every metric
-- Best architecture: MLP[256,256,256]+stack=8+MAE penalty (5.8.2.5/5.8.3)
-- Open: is variance fundamental, or 500K undertraining?
+Final evidence: ~170 RL agents (no edge), 5x budget (overfitting not
+undertraining), LSTM (worse), and a supervised forensic ladder
+(Phase 6.0-6.2): pipeline verified clean (shuffle=0.4993), pure-macro
+directional AUC ~0.50 at 4h/1d/3d/5d, only structure is mean reversion
+that nets -2.24bp/trade after costs. The +48bp seen at 1d in Phase 6.2
+was the same price-block mean-reversion leak (1-bar lag insufficient
+for 24-bar horizon), rejected as artifact, not banked.
 
-If 5.8.5 passes (materially better than 5.8.3):
-  - Phase 5.8.5b: 5x5 at 2.5M (~24h overnight)
-  - If gate passes -> Phase 5.7.5.alpha (broker abstraction) -> 5.9
+Records complete: Findings 1-14, DR001-DR007. DR007 is the closing
+decision and contains the full evidence base + what a credible V2-class
+re-test would require (NOT recommended on current evidence).
 
-If 5.8.5 fails (same or worse):
-  - Phase 5.8.6: SAC experiment justified
-  - Project replanning moment
+Strategic decision is OWNER + MENTOR, not architect: V2
+(microstructure/tick, months, data cost) OR stop. Both legitimate.
+Owner pre-accepted the negative outcome (DR006).
 
-See docs/DEVELOPER_LOG.md for document map.
-DR003: LSTM rejection. DR004: undertraining hypothesis test.
+Do NOT propose new H1/daily directional experiments - that question is
+exhausted and the answer is documented. If continuing, the only honest
+direction is a scoped ARIA V2 (different information, not different
+model).
+
+Durable assets: the experiment/statistics/forensic infrastructure and
+the full auditable research trail. These transfer to any future effort.
